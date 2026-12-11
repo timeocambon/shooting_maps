@@ -1,8 +1,13 @@
 import "server-only";
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { getPublicEnv } from "@/lib/env";
-import type { Database } from "@/lib/supabase/database.types";
+import {
+  createUserTokenClient,
+  expiredUnverified,
+  isJwtRejection,
+  readBearerToken,
+  verifyBearer,
+  type UserTokenClient,
+} from "@/lib/supabase/bearer-auth";
 
 /**
  * Contrôle d'accès des endpoints /api/admin/mobile/*.
@@ -18,7 +23,7 @@ import type { Database } from "@/lib/supabase/database.types";
  *    existantes (`private.is_staff()`) — jamais avec la clé de service.
  */
 
-export type MobileAdminClient = SupabaseClient<Database>;
+export type MobileAdminClient = UserTokenClient;
 export type MobileAdminRole = "moderator" | "administrator";
 export type MobileAdminAction = "read" | "write";
 
@@ -34,42 +39,11 @@ export type MobileAdminAccess =
   | { ok: true; supabase: MobileAdminClient; role: MobileAdminRole }
   | { ok: false; error: MobileAdminDenial };
 
-const JWT_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const MAX_TOKEN_LENGTH = 8192;
-
-/** Jeton du header `Authorization: Bearer …`, ou `null` s'il est absent ou mal formé. */
-export function readBearerToken(request: Request): string | null {
-  const header = request.headers.get("authorization");
-  if (!header || header.length > MAX_TOKEN_LENGTH + 7) return null;
-  const match = /^Bearer ([^\s]+)$/.exec(header);
-  if (!match || !JWT_PATTERN.test(match[1])) return null;
-  return match[1];
-}
-
-/**
- * Date d'expiration lue sans vérification, uniquement pour choisir le
- * message (« session expirée ») d'un jeton déjà refusé.
- */
-function expiredUnverified(token: string, now: number): boolean {
-  try {
-    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as {
-      exp?: unknown;
-    };
-    return typeof payload.exp === "number" && payload.exp * 1000 <= now;
-  } catch {
-    return false;
-  }
-}
+/** Jeton du header `Authorization: Bearer …` (logique partagée, voir `bearer-auth`). */
+export { readBearerToken };
 
 /** Client Supabase lié au jeton de l'appelant (clé publique, aucune session conservée). */
-export function createMobileAdminClient(token: string): MobileAdminClient | null {
-  const env = getPublicEnv();
-  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
-  return createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-}
+export const createMobileAdminClient = createUserTokenClient;
 
 export async function authorizeMobileAdmin(
   request: Request,
@@ -82,34 +56,19 @@ export async function authorizeMobileAdmin(
     now?: () => number;
   } = {},
 ): Promise<MobileAdminAccess> {
-  const token = readBearerToken(request);
-  if (!token) return { ok: false, error: "unauthenticated" };
+  // Jeton vérifié par Supabase Auth (logique partagée avec les autres endpoints mobiles).
+  const verified = await verifyBearer(request, { createClientForToken, now });
+  if (!verified.ok) return verified;
+  const { token, supabase, claims } = verified;
   const rejected = (): MobileAdminAccess => ({
     ok: false,
     error: expiredUnverified(token, now()) ? "session_expired" : "unauthenticated",
   });
 
-  const supabase = createClientForToken(token);
-  if (!supabase) return { ok: false, error: "unavailable" };
-
-  let claims: Record<string, unknown> | null = null;
-  try {
-    const { data, error } = await supabase.auth.getClaims(token);
-    if (error || !data?.claims) return rejected();
-    claims = data.claims as Record<string, unknown>;
-  } catch {
-    return rejected();
-  }
-  if (typeof claims.sub !== "string" || claims.role !== "authenticated") return rejected();
-  if (typeof claims.exp === "number" && claims.exp * 1000 <= now()) {
-    return { ok: false, error: "session_expired" };
-  }
-
   const { data: access, error } = await supabase.rpc("admin_mobile_access", { p_action: action });
   if (error) {
     // JWT refusé par PostgREST (expiré entre-temps, révoqué…) : 401.
-    const code = (error as { code?: string }).code ?? "";
-    if (code === "PGRST301" || code === "PGRST303" || /jwt/i.test(error.message ?? "")) return rejected();
+    if (isJwtRejection(error as { code?: string; message?: string })) return rejected();
     return { ok: false, error: "unavailable" };
   }
 

@@ -7,7 +7,7 @@ import { WithdrawalForm } from "@/features/withdrawals/components/withdrawal-for
 
 export const metadata: Metadata = {
   title: "Demande de retrait",
-  description: "Demandez le retrait d’une photo ou la suppression de vos données personnelles.",
+  description: "Demandez le retrait d’une photo, la suppression de votre compte Spotride ou de vos données personnelles.",
   robots: { index: false, follow: false },
 };
 
@@ -24,7 +24,7 @@ export default function WithdrawalRequestPage() {
             <p className="kicker">Droits sur vos images et vos données</p>
             <h1>Demander un retrait</h1>
           </div>
-          <p>Vous pouvez demander le retrait d’une photo déjà publiée ou envoyée, ou la suppression des données personnelles que vous nous avez transmises. Chaque demande est examinée par une personne, pas automatiquement.</p>
+          <p>Vous pouvez demander le retrait d’une photo déjà publiée ou envoyée, la suppression de votre compte Spotride ou celle des données personnelles que vous nous avez transmises. Ce formulaire fonctionne sans l’application ; depuis l’application, la suppression du compte se fait aussi directement dans l’onglet Compte. Chaque demande est examinée par une personne, pas automatiquement.</p>
         </header>
         <WithdrawalForm />
         <SiteFooter />

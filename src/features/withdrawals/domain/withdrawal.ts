@@ -7,12 +7,12 @@ export type WithdrawalKind = (typeof withdrawalKinds)[number];
 
 export const withdrawalKindLabels: Record<WithdrawalKind, string> = {
   photo: "Retirer une ou plusieurs photos",
-  data: "Supprimer mes données personnelles",
+  data: "Supprimer mon compte Spotride ou mes données personnelles",
 };
 
 export const withdrawalKindHints: Record<WithdrawalKind, string> = {
   photo: "Une photo déjà publiée, ou envoyée dans une proposition, vous concerne.",
-  data: "Vous souhaitez que les informations que vous avez transmises soient supprimées.",
+  data: "Vous souhaitez supprimer votre compte Spotride (site ou application) ou les informations que vous avez transmises. Indiquez l’adresse e-mail du compte : elle sert à vérifier votre identité.",
 };
 
 // L'état réutilise le même automate que les signalements (report_state en base).
