@@ -412,3 +412,9 @@ enabled = true
 # declarative_schema_path = "./schemas"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Edge Function appelée par le Database Webhook (INSERT sur
+# public.user_notifications) : authentifiée par l'en-tête
+# `x-spotride-webhook-secret`, pas par un JWT.
+[functions.send-mobile-notification]
+verify_jwt = false

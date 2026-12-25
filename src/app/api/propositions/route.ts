@@ -2,6 +2,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { proposalSubmissionSchema } from "@/features/proposals/domain/proposal";
 import { isSupabaseConfigured } from "@/lib/env";
+import { verifyBearer } from "@/lib/supabase/bearer-auth";
 import { createSupabasePublicServerClient } from "@/lib/supabase/public-server";
 
 export const runtime = "nodejs";
@@ -37,11 +38,38 @@ export async function POST(request: Request) {
     return errorResponse("Certains champs sont incomplets ou invalides.");
   }
 
+  // Application connectée : la proposition est rattachée au compte du jeton
+  // vérifié (jamais à l'adresse saisie). Jeton présent mais refusé : 401,
+  // pour que l'application renouvelle la session plutôt que d'envoyer sans
+  // rattachement à l'insu de l'utilisateur. Sans jeton (formulaire web,
+  // envoi hors connexion) : parcours public inchangé.
+  let owned = false;
+  let supabase: ReturnType<typeof createSupabasePublicServerClient>;
+  if (request.headers.has("authorization")) {
+    const verified = await verifyBearer(request);
+    if (!verified.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: verified.error === "unavailable" ? "unavailable" : verified.error,
+          message:
+            verified.error === "unavailable"
+              ? "Le service de contribution est momentanément indisponible."
+              : "Ta session a expiré. Reconnecte-toi ou envoie sans compte.",
+        },
+        { status: verified.error === "unavailable" ? 503 : 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    supabase = verified.supabase as unknown as typeof supabase;
+    owned = true;
+  } else {
+    supabase = createSupabasePublicServerClient();
+  }
+
   const emailToken = randomBytes(32).toString("base64url");
   const uploadSecret = randomBytes(32).toString("base64url");
-  const supabase = createSupabasePublicServerClient();
   const { data: proposalRows, error: proposalError } = await supabase.rpc(
-    "create_public_proposal",
+    owned ? "create_my_proposal" : "create_public_proposal",
     {
       p_payload: parsed.data.payload,
       p_email: parsed.data.email,
@@ -58,6 +86,12 @@ export async function POST(request: Request) {
 
   const proposal = proposalRows?.[0];
   if (proposalError || !proposal) {
+    if (owned && proposalError?.message.includes("not_authenticated")) {
+      return NextResponse.json(
+        { ok: false, error: "session_expired", message: "Ta session ne permet pas d'envoyer avec ton compte. Reconnecte-toi." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const limited = proposalError?.message.includes("rate_limit");
     return errorResponse(
       limited
@@ -73,5 +107,6 @@ export async function POST(request: Request) {
     trackingId: proposal.tracking_id,
     uploadSecret,
     emailToken,
+    linkedToAccount: owned,
   });
 }

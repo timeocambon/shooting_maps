@@ -105,6 +105,11 @@ export async function createSpotAction(formData: FormData) {
   });
 
   if (!result.success) redirect("/admin/spots/nouveau?erreur=validation");
+  // Règle commune avec l'administration mobile : un emplacement sensible
+  // n'est jamais affiché en position exacte.
+  if (result.data.locationStatus === "sensitive" && result.data.displayPrecision === "exact") {
+    redirect("/admin/spots/nouveau?erreur=validation");
+  }
 
   const slug = slugify(result.data.name);
   if (!slug) redirect("/admin/spots/nouveau?erreur=validation");

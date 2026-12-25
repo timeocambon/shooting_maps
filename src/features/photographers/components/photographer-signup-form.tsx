@@ -235,8 +235,9 @@ export function PhotographerSignupForm() {
         <legend>Quelques photos {`(${photos.length}/${MAX_PHOTOS})`}</legend>
         <div className="photo-picker-grid">
           {photos.map((photo, index) => (
-            // eslint-disable-next-line @next/next/no-img-element
             <div className="photo-picker-item" key={photo.previewUrl}>
+              {/* Aperçu local (blob:), non optimisable par next/image. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.previewUrl} alt="" />
               <button type="button" onClick={() => removePhoto(index)} aria-label="Retirer cette photo">
                 <Trash2 size={15} aria-hidden="true" />

@@ -5,6 +5,10 @@
 -- le bouton échouait à l'exécution. Fonction ajoutée ici, sur le même modèle
 -- que les autres RPC d'administration des photos.
 
+-- Rejeu sur une base neuve : la version historique (20260904150000)
+-- renvoyait uuid ; le type de retour ne peut pas être changé en place.
+drop function if exists public.admin_set_spot_photo_state(uuid, text);
+
 create or replace function public.admin_set_spot_photo_state(
   p_photo_id uuid,
   p_moderation_state text

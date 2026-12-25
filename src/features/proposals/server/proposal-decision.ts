@@ -238,12 +238,17 @@ export async function decideProposal(
     // 5. E-mail (sans note interne) ; son échec n'annule jamais la décision.
     let emailSent = false;
     try {
-      emailSent = await sendEmail({
-        email: proposal.contributor_email,
+      // Adresse décidée par le serveur (voir admin_get_proposal_contact).
+      const { data: contactRows } = await supabase.rpc("admin_get_proposal_contact", {
+        p_proposal_id: input.proposalId,
+      });
+      const contactEmail = Array.isArray(contactRows) ? (contactRows[0]?.email ?? null) : null;
+      emailSent = contactEmail ? await sendEmail({
+        email: contactEmail,
         trackingId: proposal.tracking_id,
         decision: input.decision,
         spotUrl: spot?.url ?? null,
-      });
+      }) : false;
     } catch {
       emailSent = false;
     }

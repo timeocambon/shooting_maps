@@ -74,6 +74,11 @@ export async function updateSpotAction(spotId: string, formData: FormData) {
     markVerified: formData.get("markVerified") === "on",
   });
   if (!parsed.success) redirect(`/admin/spots/${spotId}?erreur=validation`);
+  // Règle commune avec l'administration mobile : un emplacement sensible
+  // n'est jamais affiché en position exacte.
+  if (parsed.data.locationStatus === "sensitive" && parsed.data.displayPrecision === "exact") {
+    redirect(`/admin/spots/${spotId}?erreur=validation`);
+  }
 
   const warningList = parsed.data.warnings
     .split("\n")

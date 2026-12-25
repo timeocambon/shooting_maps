@@ -25,11 +25,13 @@ export async function requestProposalChanges(
   input: { proposalId: string; publicMessage: string; internalNote: string },
   sendEmail: typeof sendProposalDecisionEmail = sendProposalDecisionEmail,
 ): Promise<RequestChangesResult> {
-  const { data: contact } = await supabase
-    .from("proposals")
-    .select("contributor_email, tracking_id")
-    .eq("id", input.proposalId)
-    .maybeSingle();
+  // Adresse à utiliser (règle serveur) : adresse confirmée actuelle du
+  // compte propriétaire, sinon celle de la proposition ; aucune si le compte
+  // propriétaire a été supprimé. Jamais une ancienne adresse reprise.
+  const { data: contactRows } = await supabase.rpc("admin_get_proposal_contact", {
+    p_proposal_id: input.proposalId,
+  });
+  const contact = Array.isArray(contactRows) ? contactRows[0] : null;
 
   const { error } = await supabase.rpc("admin_request_proposal_changes", {
     p_proposal_id: input.proposalId,
@@ -47,9 +49,9 @@ export async function requestProposalChanges(
     return { ok: false, reason: "error" };
   }
 
-  const emailSent = contact
+  const emailSent = contact?.email
     ? await sendEmail({
-        email: contact.contributor_email,
+        email: contact.email,
         trackingId: contact.tracking_id,
         decision: "changes_requested",
         publicMessage: input.publicMessage,

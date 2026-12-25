@@ -104,10 +104,11 @@ values
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
+-- Contrat de 20261015090000 : la fonction renvoie le nouvel état de la photo.
 select is(
-  public.admin_set_spot_photo_state('10000000-0000-4000-8000-000000000003', 'hidden'),
-  'e14e0530-37f6-4e32-926a-56f4f8e6ac31'::uuid,
-  'Le masquage direct d''une photo renvoie la fiche associée'
+  public.admin_set_spot_photo_state('10000000-0000-4000-8000-000000000003', 'hidden')::text,
+  'hidden',
+  'Le masquage direct d''une photo renvoie son nouvel état'
 );
 select is(
   (select moderation_state::text from public.spot_photos where id = '10000000-0000-4000-8000-000000000003'),
@@ -236,8 +237,11 @@ values ('10000000-0000-4000-8000-000000000008', 'purge-recente@example.com', 'su
 insert into storage.objects (bucket_id, name)
 values ('spot-originals', 'proposals/10000000-0000-4000-8000-000000000006/original.jpg');
 
+-- Contrat de 20260915120000 : compteurs + identifiants purgés (le stockage
+-- est nettoyé ensuite par l'application, via l'API Storage).
 select is(
-  public.admin_purge_expired_proposals(),
+  (select result - 'expired_proposal_ids'
+   from (select public.admin_purge_expired_proposals() as result) purge),
   jsonb_build_object('unconfirmed', 1, 'closed', 1),
   'La purge retire une proposition non confirmée expirée et une proposition refusée expirée'
 );
@@ -254,10 +258,12 @@ select is(
   1::bigint,
   'Une proposition récente n''est jamais purgée'
 );
+-- La base ne supprime plus dans storage.objects (interdit par Supabase) :
+-- le fichier reste jusqu'au nettoyage par l'API Storage côté application.
 select is(
   (select count(*) from storage.objects where bucket_id = 'spot-originals' and name like 'proposals/10000000-0000-4000-8000-000000000006/%'),
-  0::bigint,
-  'Les fichiers d''origine de la proposition purgée sont retirés du stockage'
+  1::bigint,
+  'Les fichiers d''origine restent pour le nettoyage par l''API Storage'
 );
 
 select * from finish();

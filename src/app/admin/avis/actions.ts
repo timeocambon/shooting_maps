@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAdminSessionState } from "@/features/admin/admin-session";
+import { decidePendingReview } from "@/features/photographers/server/review-decision";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const reviewSchema = z.object({
@@ -23,22 +24,26 @@ export async function reviewPhotographerReviewAction(formData: FormData) {
   });
   if (!parsed.success) redirect("/admin/avis?erreur=validation");
 
+  // Avis en attente : même traitement protégé que l'application mobile
+  // (verrou, statut contrôlé, journal dans la même transaction). La
+  // revalidation (/admin/avis, /admin, /photographes en « layout ») est
+  // faite par decidePendingReview.
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("admin_review_photographer_review", {
-    p_review_id: parsed.data.reviewId,
-    p_moderation_state: parsed.data.moderationState,
-  });
+  const result = await decidePendingReview(
+    supabase,
+    parsed.data.reviewId,
+    parsed.data.moderationState,
+  );
 
-  if (error) {
-    console.error("admin_review_photographer_review", error.message);
+  if (!result.ok) {
+    console.error("admin_decide_pending_photographer_review", result.reason);
     redirect("/admin/avis?erreur=traitement");
   }
+  if (result.outcome === "already_reviewed") {
+    revalidatePath("/admin/avis");
+    redirect("/admin/avis?erreur=deja-traite");
+  }
 
-  revalidatePath("/admin/avis");
-  revalidatePath("/admin");
-  // « layout » régénère aussi l'annuaire : la note moyenne et le nombre d'avis
-  // s'affichent sur les cartes de /photographes, pas seulement sur la fiche.
-  revalidatePath("/photographes", "layout");
   redirect(`/admin/avis?decision=${parsed.data.moderationState}`);
 }
 

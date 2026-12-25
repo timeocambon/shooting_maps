@@ -109,6 +109,8 @@ vi.mock("@supabase/supabase-js", () => ({
         fake.rpcCalls.push([name, args]);
         if (name === "admin_mobile_access") return fake.access;
         if (name === "admin_request_proposal_changes") return { data: "id", error: fake.requestError };
+        if (name === "admin_get_proposal_contact")
+          return { data: fake.contact ? [{ email: fake.contact.contributor_email, tracking_id: fake.contact.tracking_id }] : [], error: null };
         return { data: null, error: { message: "inconnue" } };
       },
       from: (table: string) => query(table),
@@ -340,7 +342,8 @@ describe("POST /api/admin/mobile/proposals/[id]/request-changes", () => {
     const response = await post({ publicMessage: "  Peux-tu préciser l'accès ?  ", internalNote: " NOTE-SECRETE " });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, state: "changes_requested", emailSent: true });
-    expect(fake.rpcCalls[1]).toEqual([
+    expect(fake.rpcCalls[1]).toEqual(["admin_get_proposal_contact", { p_proposal_id: PROPOSAL_ID }]);
+    expect(fake.rpcCalls[2]).toEqual([
       "admin_request_proposal_changes",
       { p_proposal_id: PROPOSAL_ID, p_public_message: "Peux-tu préciser l'accès ?", p_internal_note: "NOTE-SECRETE" },
     ]);

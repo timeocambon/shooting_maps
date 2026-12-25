@@ -249,6 +249,8 @@ export type Database = {
           tracking_id: string
           updated_at: string
           upload_secret_hash: string | null
+          owner_released_at: string | null
+          owner_user_id: string | null
         }
         Insert: {
           charter_version?: string | null
@@ -272,6 +274,8 @@ export type Database = {
           tracking_id?: string
           updated_at?: string
           upload_secret_hash?: string | null
+          owner_released_at?: string | null
+          owner_user_id?: string | null
         }
         Update: {
           charter_version?: string | null
@@ -295,6 +299,8 @@ export type Database = {
           tracking_id?: string
           updated_at?: string
           upload_secret_hash?: string | null
+          owner_released_at?: string | null
+          owner_user_id?: string | null
         }
         Relationships: []
       }
@@ -547,6 +553,53 @@ export type Database = {
           },
         ]
       }
+      user_notifications: {
+        Row: {
+          body: string
+          created_at: string
+          event_key: string
+          id: string
+          kind: string
+          proposal_id: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+          recipient_verified_at: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          event_key: string
+          id?: string
+          kind: string
+          proposal_id?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+          recipient_verified_at?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          event_key?: string
+          id?: string
+          kind?: string
+          proposal_id?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+          recipient_verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_notifications_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "proposals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       withdrawal_requests: {
         Row: {
           created_at: string
@@ -609,6 +662,7 @@ export type Database = {
           display_order: number
           id: string
           moderation_state: Database["public"]["Enums"]["photo_moderation_state"]
+          moderation_version: number
           object_path: string
           photographer_id: string
           public_url: string
@@ -618,6 +672,7 @@ export type Database = {
           display_order?: number
           id?: string
           moderation_state?: Database["public"]["Enums"]["photo_moderation_state"]
+          moderation_version?: number
           object_path: string
           photographer_id: string
           public_url: string
@@ -627,6 +682,7 @@ export type Database = {
           display_order?: number
           id?: string
           moderation_state?: Database["public"]["Enums"]["photo_moderation_state"]
+          moderation_version?: number
           object_path?: string
           photographer_id?: string
           public_url?: string
@@ -643,33 +699,42 @@ export type Database = {
       }
       photographer_reviews: {
         Row: {
+          author_user_id: string | null
           comment: string
           created_at: string
           id: string
           internal_note: string | null
           moderation_state: Database["public"]["Enums"]["photo_moderation_state"]
+          moderation_version: number
           photographer_id: string
           rating: number
+          submission_key: string | null
           reviewer_email: string | null
           reviewer_name: string | null
         }
         Insert: {
+          submission_key?: string | null
+          author_user_id?: string | null
           comment: string
           created_at?: string
           id?: string
           internal_note?: string | null
           moderation_state?: Database["public"]["Enums"]["photo_moderation_state"]
+          moderation_version?: number
           photographer_id: string
           rating: number
           reviewer_email?: string | null
           reviewer_name?: string | null
         }
         Update: {
+          submission_key?: string | null
+          author_user_id?: string | null
           comment?: string
           created_at?: string
           id?: string
           internal_note?: string | null
           moderation_state?: Database["public"]["Enums"]["photo_moderation_state"]
+          moderation_version?: number
           photographer_id?: string
           rating?: number
           reviewer_email?: string | null
@@ -786,6 +851,65 @@ export type Database = {
         Args: { p_review_id: string }
         Returns: string
       }
+      delete_my_photographer_profile_checked: {
+        Args: { p_expected_version: string; p_photographer_id: string; p_request_key: string }
+        Returns: {
+          cleanup_state: string | null
+          object_paths: string[]
+          outcome: string
+          photographer_slug: string | null
+          replayed: boolean
+        }[]
+      }
+      get_my_photographer_deletion_target: {
+        Args: never
+        Returns: {
+          deletion_version: string
+          photo_count: number
+          photographer_id: string
+          photographer_name: string
+        }[]
+      }
+      list_my_photographer_reviews: {
+        Args: { p_before_created_at?: string; p_before_id?: string; p_limit?: number }
+        Returns: {
+          comment: string
+          created_at: string
+          id: string
+          moderation_state: string
+          photographer_name: string
+          photographer_public: boolean
+          photographer_slug: string | null
+          rating: number
+          reviewer_name: string | null
+        }[]
+      }
+      my_photographer_deletion_status: {
+        Args: { p_expected_version: string; p_photographer_id: string; p_request_key: string }
+        Returns: {
+          cleanup_state: string | null
+          object_paths: string[]
+          photographer_slug: string | null
+          result: string
+        }[]
+      }
+      service_claim_photographer_cleanups: {
+        Args: { p_lease_seconds?: number; p_limit?: number }
+        Returns: {
+          lease_token: string
+          object_paths: string[]
+          photographer_id: string
+          request_key: string
+        }[]
+      }
+      service_record_photographer_deletion_cleanup: {
+        Args: { p_remaining_paths: string[]; p_request_key: string }
+        Returns: string
+      }
+      delete_my_photographer_review: {
+        Args: { p_review_id: string }
+        Returns: { outcome: string; photographer_slug: string | null; was_public: boolean }[]
+      }
       delete_my_photographer_profile: {
         Args: never
         Returns: string
@@ -798,9 +922,67 @@ export type Database = {
         Args: never
         Returns: number
       }
+      attach_my_photographer_photo: {
+        Args: { p_object_path: string }
+        Returns: { moderation_state: string; outcome: string; photo_id: string }[]
+      }
+      reorder_my_photographer_photos: {
+        Args: { p_expected_ids: string[]; p_ordered_ids: string[] }
+        Returns: string
+      }
+      detach_my_photographer_photo: {
+        Args: { p_photo_id: string }
+        Returns: { object_path: string; outcome: string }[]
+      }
+      claim_photographer_cleanup: {
+        Args: { p_lease_seconds?: number; p_request_key: string }
+        Returns: {
+          lease_token: string | null
+          object_paths: string[]
+          photographer_id: string | null
+          status: string
+        }[]
+      }
+      claim_my_photographer_profile: {
+        Args: never
+        Returns: string
+      }
+      complete_photographer_cleanup: {
+        Args: {
+          p_folder_empty: boolean
+          p_lease_token: string
+          p_remaining_paths: string[]
+          p_request_key: string
+        }
+        Returns: string
+      }
+      create_my_photographer_profile: {
+        Args: {
+          p_bio: string
+          p_location_label: string
+          p_name: string
+          p_socials: Json
+          p_tagline: string
+        }
+        Returns: { outcome: string; photographer_id: string }[]
+      }
       ensure_my_profile: {
         Args: { p_display_name?: string }
         Returns: string
+      }
+      get_my_photographer_review: {
+        Args: { p_review_id: string }
+        Returns: {
+          comment: string
+          created_at: string
+          id: string
+          moderation_state: string
+          photographer_name: string
+          photographer_public: boolean
+          photographer_slug: string | null
+          rating: number
+          reviewer_name: string | null
+        }[]
       }
       get_my_photographer_profile: {
         Args: never
@@ -834,6 +1016,10 @@ export type Database = {
         Args: { p_decision: string; p_internal_note: string; p_photographer_id: string }
         Returns: string
       }
+      admin_decide_pending_photographer_review: {
+        Args: { p_decision: string; p_review_id: string }
+        Returns: { moderation_state: string; outcome: string; photographer_slug: string }[]
+      }
       admin_review_photographer_review: {
         Args: { p_internal_note?: string; p_moderation_state: string; p_review_id: string }
         Returns: string
@@ -841,6 +1027,158 @@ export type Database = {
       admin_set_photographer_photo_state: {
         Args: { p_moderation_state: string; p_photo_id: string }
         Returns: string
+      }
+      admin_delete_photographer_checked: {
+        Args: { p_expected_version: string; p_photographer_id: string; p_request_key: string }
+        Returns: {
+          cleanup_state: string | null
+          object_paths: string[]
+          outcome: string
+          photographer_slug: string | null
+          replayed: boolean
+        }[]
+      }
+      admin_moderate_photographer_photo: {
+        Args: {
+          p_expected_version: number
+          p_photo_id: string
+          p_photographer_id: string
+          p_state: string
+        }
+        Returns: { current_state: string; current_version: number; outcome: string }[]
+      }
+      admin_photographer_deletion_status: {
+        Args: { p_expected_version: string; p_photographer_id: string; p_request_key: string }
+        Returns: {
+          cleanup_state: string | null
+          object_paths: string[]
+          photographer_slug: string | null
+          result: string
+        }[]
+      }
+      admin_photographer_version: {
+        Args: { p_photographer_id: string }
+        Returns: string
+      }
+      admin_record_photographer_deletion_cleanup: {
+        Args: { p_remaining_paths: string[]; p_request_key: string }
+        Returns: string
+      }
+      admin_update_spot_checked: {
+        Args: {
+          p_spot_id: string
+          p_expected_updated_at: string
+          p_name: string
+          p_address: string
+          p_latitude: number
+          p_longitude: number
+          p_municipality: string
+          p_postal_code: string
+          p_short_description: string
+          p_category_slugs: string[]
+          p_best_times: string[]
+          p_light_orientation: string
+          p_access_level: string
+          p_parking: string
+          p_walking_approach: string
+          p_surface_type: string
+          p_attendance: string
+          p_location_status: string
+          p_display_precision: string
+          p_warnings: string[]
+          p_mark_verified?: boolean
+        }
+        Returns: { outcome: string; current_version: string; spot_slug: string }[]
+      }
+      admin_create_spot_once: {
+        Args: {
+          p_request_key: string
+          p_name: string
+          p_slug: string
+          p_address: string
+          p_latitude: number
+          p_longitude: number
+          p_municipality: string
+          p_postal_code: string
+          p_short_description: string
+          p_category_slug: string
+          p_best_time: string
+          p_access_level: string
+          p_parking: string
+          p_walking_approach: string
+          p_surface_type: string
+          p_attendance: string
+          p_location_status: string
+          p_display_precision: string
+          p_warnings?: string[]
+        }
+        Returns: { outcome: string; spot_id: string; spot_slug: string }[]
+      }
+      admin_delete_spot_checked: {
+        Args: { p_spot_id: string; p_expected_updated_at: string; p_request_key: string }
+        Returns: {
+          outcome: string
+          replayed: boolean
+          spot_slug: string | null
+          original_paths: string[]
+          published_paths: string[]
+          cleanup_state: string | null
+        }[]
+      }
+      admin_spot_deletion_status: {
+        Args: { p_spot_id: string; p_expected_updated_at: string; p_request_key: string }
+        Returns: {
+          result: string
+          spot_slug: string | null
+          original_paths: string[]
+          published_paths: string[]
+          cleanup_state: string | null
+        }[]
+      }
+      admin_record_spot_deletion_cleanup: {
+        Args: { p_request_key: string; p_remaining_original: string[]; p_remaining_published: string[] }
+        Returns: string
+      }
+      admin_set_spot_visibility: {
+        Args: {
+          p_expected_updated_at: string
+          p_note: string
+          p_spot_id: string
+          p_state: string
+        }
+        Returns: {
+          current_state: string
+          current_version: string
+          outcome: string
+          spot_slug: string
+        }[]
+      }
+      admin_set_photographer_review_visibility: {
+        Args: { p_expected_version: number; p_review_id: string; p_state: string }
+        Returns: {
+          current_state: string
+          current_version: number
+          outcome: string
+          photographer_slug: string | null
+        }[]
+      }
+      list_my_proposals: {
+        Args: { p_limit?: number }
+        Returns: {
+          contributor_email: string
+          spot_name: string
+          submitted_at: string
+          tracking_id: string
+        }[]
+      }
+      admin_set_photographer_visibility: {
+        Args: { p_expected_updated_at: string; p_photographer_id: string; p_state: string }
+        Returns: {
+          current_state: string
+          current_version: string
+          outcome: string
+          photographer_slug: string
+        }[]
       }
       admin_set_photographer_state: {
         Args: { p_photographer_id: string; p_state: string }
@@ -876,6 +1214,71 @@ export type Database = {
       list_public_photographer_reviews: {
         Args: { p_photographer_id: string }
         Returns: { comment: string; created_at: string; id: string; rating: number; reviewer_name: string | null }[]
+      }
+      create_my_photographer_review: {
+        Args: {
+          p_comment: string
+          p_photographer_id: string
+          p_rating: number
+          p_reviewer_name: string
+          p_submission_key: string
+        }
+        Returns: { outcome: string; review_id: string }[]
+      }
+      get_public_photographer_review_summary: {
+        Args: { p_slug: string }
+        Returns: { average_rating: number; review_count: number }[]
+      }
+      list_public_photographer_reviews_page: {
+        Args: {
+          p_before_created_at?: string
+          p_before_id?: string
+          p_limit?: number
+          p_slug: string
+        }
+        Returns: {
+          comment: string
+          created_at: string
+          id: string
+          rating: number
+          reviewer_name: string
+        }[]
+      }
+      get_public_photographer: {
+        Args: { p_slug: string }
+        Returns: {
+          bio: string
+          cover_image_url: string
+          id: string
+          is_mine: boolean
+          location_label: string
+          name: string
+          photo_urls: string[]
+          slug: string
+          socials: Json
+          tagline: string
+        }[]
+      }
+      list_public_photographer_locations: {
+        Args: never
+        Returns: { location_label: string; photographer_count: number }[]
+      }
+      list_public_photographers_page: {
+        Args: {
+          p_after_id?: string
+          p_after_name?: string
+          p_limit?: number
+          p_location?: string
+          p_query?: string
+        }
+        Returns: {
+          cover_image_url: string
+          id: string
+          location_label: string
+          name: string
+          slug: string
+          tagline: string
+        }[]
       }
       list_public_photographers: {
         Args: never
@@ -1122,6 +1525,52 @@ export type Database = {
           tracking_id: string
         }[]
       }
+      create_my_proposal: {
+        Args: {
+          p_charter_accepted: boolean
+          p_email: string
+          p_email_token_hash: string
+          p_payload: Json
+          p_people_confirmed: boolean
+          p_privacy_accepted: boolean
+          p_pseudonym: string
+          p_rights_declared: boolean
+          p_terms_accepted: boolean
+          p_upload_secret_hash: string
+        }
+        Returns: {
+          proposal_id: string
+          tracking_id: string
+        }[]
+      }
+      admin_get_proposal_contact: {
+        Args: { p_proposal_id: string }
+        Returns: { email: string | null; tracking_id: string }[]
+      }
+      admin_audit_legacy_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          visible_verified: number
+          hidden_unverified: number
+          hidden_unverified_unread: number
+          hidden_proposal_deleted: number
+          push_closed: number
+        }[]
+      }
+      get_my_proposal_statuses: {
+        Args: { p_tracking_ids: string[] }
+        Returns: {
+          tracking_id: string
+          status: string
+          updated_at: string | null
+          request_message: string | null
+          requested_at: string | null
+        }[]
+      }
+      reply_to_my_proposal_request: {
+        Args: { p_tracking_id: string; p_response: string; p_idempotency_key: string }
+        Returns: string
+      }
       create_public_proposal: {
         Args: {
           p_charter_accepted: boolean
@@ -1167,6 +1616,66 @@ export type Database = {
           name: string
           publication_state: string
         }[]
+      }
+      claim_push_deliveries: {
+        Args: { p_notification_id: string }
+        Returns: { expo_push_token: string; installation: string }[]
+      }
+      complete_push_deliveries: {
+        Args: { p_notification_id: string; p_results: Json }
+        Returns: number
+      }
+      disable_push_installation: {
+        Args: { p_installation_id: string }
+        Returns: boolean
+      }
+      get_my_notification: {
+        Args: { p_notification_id: string }
+        Returns: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          proposal_id: string
+          read_at: string
+          title: string
+          tracking_id: string
+        }[]
+      }
+      get_push_installation_state: {
+        Args: { p_installation_id: string }
+        Returns: string
+      }
+      register_push_installation: {
+        Args: {
+          p_expo_push_token: string
+          p_installation_id: string
+          p_platform: string
+        }
+        Returns: boolean
+      }
+      count_my_unread_notifications: { Args: never; Returns: number }
+      list_my_notifications: {
+        Args: {
+          p_before_created_at?: string
+          p_before_id?: string
+          p_limit?: number
+        }
+        Returns: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          proposal_id: string
+          read_at: string
+          title: string
+          tracking_id: string
+        }[]
+      }
+      mark_all_my_notifications_read: { Args: never; Returns: number }
+      mark_my_notification_read: {
+        Args: { p_notification_id: string }
+        Returns: boolean
       }
       list_public_spots: {
         Args: never

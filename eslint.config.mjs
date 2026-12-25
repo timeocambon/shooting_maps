@@ -11,6 +11,10 @@ export default defineConfig([
     "build/**",
     "coverage/**",
     "next-env.d.ts",
+    // Copie générée du worker MapLibre (scripts/copy-maplibre-worker.mjs).
+    "public/maplibre/**",
     "src/lib/supabase/database.types.ts",
+    // Edge Functions Supabase (Deno) : hors du projet Next.
+    "supabase/functions/**",
   ]),
 ]);

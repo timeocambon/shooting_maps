@@ -30,7 +30,11 @@ export default async function AdminReviewsPage({ searchParams }: AdminReviewsPag
         </header>
         {decision === "supprime" ? <p className="success-message">L’avis a été supprimé définitivement.</p> : null}
         {decision && decision !== "supprime" ? <p className="success-message">L’avis a été traité.</p> : null}
-        {erreur ? <p className="form-error" role="alert">Le traitement n’a pas pu être enregistré.</p> : null}
+        {erreur === "deja-traite" ? (
+          <p className="form-error" role="alert">Cet avis avait déjà été traité par une autre session : la première décision est conservée.</p>
+        ) : erreur ? (
+          <p className="form-error" role="alert">Le traitement n’a pas pu être enregistré.</p>
+        ) : null}
         {reviews.length ? (
           <div className="moderation-list">
             {reviews.map((review) => (

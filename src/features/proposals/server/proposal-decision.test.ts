@@ -69,6 +69,10 @@ function client() {
         w.state = args.p_decision as string;
         return { data: args.p_decision === "approved" ? "spot-uuid" : null, error: null };
       }
+      if (name === "admin_get_proposal_contact") {
+        // Adresse décidée par le serveur (propriétaire actuel ou adresse de la proposition).
+        return { data: [{ email: "rider@example.com", tracking_id: "SPT-DECISION01" }], error: null };
+      }
       return { data: null, error: { message: "inconnue" } };
     },
     from: (table: string) => {
