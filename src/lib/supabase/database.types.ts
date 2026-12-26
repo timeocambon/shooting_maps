@@ -827,6 +827,70 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      list_public_events: {
+        Args: never
+        Returns: { id: string; title: string; association_name: string; starts_at: string; ends_at: string; time_zone: string; municipality: string; latitude: number; longitude: number; server_now: string }[]
+      }
+      get_public_event: {
+        Args: { p_event_id: string }
+        Returns: { id: string; title: string; description: string; association_name: string; starts_at: string; ends_at: string; time_zone: string; municipality: string; postal_code: string | null; meeting_point: string | null; latitude: number; longitude: number; info_url: string | null; server_now: string }[]
+      }
+      request_association_access: {
+        Args: { p_association_name: string; p_municipality: string; p_insee_code?: string; p_public_url?: string }
+        Returns: { id: string; state: string; created_at: string }[]
+      }
+      list_my_association_requests: {
+        Args: never
+        Returns: { id: string; association_name: string; municipality: string; public_url: string | null; state: string; decision_reason: string | null; created_at: string; decided_at: string | null }[]
+      }
+      list_my_associations: {
+        Args: never
+        Returns: { association_id: string; name: string; municipality: string; joined_at: string }[]
+      }
+      list_my_events: {
+        Args: never
+        Returns: { id: string; association_id: string; association_name: string; title: string; starts_at: string; ends_at: string; time_zone: string; municipality: string; state: string; display_state: string; moderation_reason: string | null; version: number; updated_at: string; server_now: string }[]
+      }
+      get_my_event: {
+        Args: { p_event_id: string }
+        Returns: { id: string; association_id: string; association_name: string; title: string; description: string; starts_at: string; ends_at: string; time_zone: string; municipality: string; postal_code: string | null; insee_code: string | null; meeting_point: string | null; latitude: number; longitude: number; info_url: string | null; state: string; display_state: string; moderation_reason: string | null; version: number; updated_at: string; server_now: string }[]
+      }
+      save_my_event: {
+        Args: { p_event_id: string | null; p_association_id: string | null; p_expected_version: number | null; p_request_key: string | null; p_title: string; p_description: string; p_starts_at: string; p_ends_at: string; p_municipality: string; p_postal_code: string | null; p_insee_code: string | null; p_meeting_point: string | null; p_latitude: number; p_longitude: number; p_info_url: string | null; p_submit: boolean }
+        Returns: { outcome: string; event_id: string; state: string; version: number }[]
+      }
+      cancel_my_event: {
+        Args: { p_event_id: string; p_expected_version: number }
+        Returns: { outcome: string; state: string; version: number }[]
+      }
+      admin_count_association_queues: {
+        Args: never
+        Returns: { pending_requests: number; pending_events: number }[]
+      }
+      admin_list_association_requests: {
+        Args: { p_state?: string }
+        Returns: { id: string; association_name: string; municipality: string; public_url: string | null; state: string; requester_email: string | null; created_at: string; decided_at: string | null }[]
+      }
+      admin_get_association_request: {
+        Args: { p_request_id: string }
+        Returns: { id: string; association_name: string; municipality: string; insee_code: string | null; public_url: string | null; state: string; decision_reason: string | null; requester_email: string | null; requester_email_confirmed: boolean; requester_other_requests: number; association_id: string | null; created_at: string; decided_at: string | null }[]
+      }
+      admin_decide_association_request: {
+        Args: { p_request_id: string; p_decision: string; p_reason?: string }
+        Returns: { outcome: string; state: string; association_id: string | null }[]
+      }
+      admin_list_events: {
+        Args: { p_state?: string }
+        Returns: { id: string; title: string; association_name: string; municipality: string; starts_at: string; ends_at: string; state: string; display_state: string; submitted_at: string | null; updated_at: string; version: number }[]
+      }
+      admin_get_event: {
+        Args: { p_event_id: string }
+        Returns: { id: string; association_id: string; association_name: string; association_municipality: string; association_url: string | null; title: string; description: string; starts_at: string; ends_at: string; time_zone: string; municipality: string; postal_code: string | null; meeting_point: string | null; latitude: number; longitude: number; info_url: string | null; state: string; display_state: string; moderation_reason: string | null; version: number; submitted_at: string | null; published_at: string | null; decided_at: string | null; updated_at: string }[]
+      }
+      admin_decide_event: {
+        Args: { p_event_id: string; p_decision: string; p_expected_version: number; p_reason?: string }
+        Returns: { outcome: string; state: string; version: number }[]
+      }
       add_my_photographer_photo: {
         Args: { p_object_path: string; p_public_url: string }
         Returns: string
